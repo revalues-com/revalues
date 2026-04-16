@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlashValues | MM2 Trading Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --terminal-bg: #0d0d0f;
+            --terminal-grid: #1a1a1f;
+            --neon-cyan: #00f0ff;
+            --neon-pink: #ff00ff;
+            --neon-gold: #ffd700;
+            --neon-purple: #b829dd;
+            --neon-red: #ff0040;
+            --neon-green: #00ff41;
+            --text-dim: #6b6b7b;
+            --text-bright: #e0e0e0;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--terminal-bg);
+            color: var(--text-bright);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            background-image: 
+                linear-gradient(rgba(0, 240, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 240, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+
+        /* CRT Scanline Effect */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 9999;
+            opacity: 0.3;
+        }
+
+        /* Glitch Effect */
+        .glitch {
+            position: relative;
+            animation: glitch-skew 1s infinite linear alternate-reverse;
+        }
+
+        .glitch::before,
+        .glitch::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .glitch::before {
+            left: 2px;
+            text-shadow: -2px 0 var(--neon-pink);
+            clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim 5s infinite linear alternate-reverse;
+        }
+
+        .glitch::after {
+            left: -2px;
+            text-shadow: -2px 0 var(--neon-cyan);
+            clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim2 5s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-anim {
+            0% { clip: rect(31px, 9999px, 94px, 0); }
+            20% { clip: rect(6px, 9999px, 13px, 0); }
+            40% { clip: rect(68px, 9999px, 89px, 0); }
+            60% { clip: rect(12px, 9999px, 76px, 0); }
+            80% { clip: rect(54px, 9999px, 23px, 0); }
+            100% { clip: rect(19px, 9999px, 67px, 0); }
+        }
+
+        @keyframes glitch-anim2 {
+            0% { clip: rect(65px, 9999px, 99px, 0); }
+            20% { clip: rect(34px, 9999px, 12px, 0); }
+            40% { clip: rect(87px, 9999px, 45px, 0); }
+            60% { clip: rect(23px, 9999px, 78px, 0); }
+            80% { clip: rect(56px, 9999px, 34px, 0); }
+            100% { clip: rect(12px, 9999px, 89px, 0); }
+        }
+
+        @keyframes glitch-skew {
+            0% { transform: skew(0deg); }
+            10% { transform: skew(-2deg); }
+            20% { transform: skew(2deg); }
+            30% { transform: skew(0deg); }
+            100% { transform: skew(0deg); }
+        }
+
+        /* Header */
+        .terminal-header {
+            border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+            background: rgba(13, 13, 15, 0.95);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            font-size: 1.5rem;
+            background: linear-gradient(45deg, var(--neon-cyan), var(--neon-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: -1px;
+        }
+
+        .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--neon-green);
+            border: 1px solid rgba(0, 255, 65, 0.3);
+            padding: 4px 12px;
+            border-radius: 4px;
+            background: rgba(0, 255, 65, 0.05);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background: var(--neon-green);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 10px var(--neon-green);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Navigation */
+        .nav-tab {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            padding: 8px 16px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .nav-tab:hover {
+            color: var(--neon-cyan);
+            border-color: rgba(0, 240, 255, 0.3);
+            background: rgba(0, 240, 255, 0.05);
+        }
+
+        .nav-tab.active {
+            color: var(--neon-cyan);
+            border-color: var(--neon-cyan);
+            background: rgba(0, 240, 255, 0.1);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+        }
+
+        /* Search Bar */
+        .search-container {
+            position: relative;
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .search-container::before {
+            content: '>';
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--neon-cyan);
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: bold;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 12px 12px 32px;
+            background: transparent;
+            border: none;
+            color: var(--text-bright);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        .search-input::placeholder {
+            color: var(--text-dim);
+        }
+
+        /* Item Cards */
+        .item-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 1px;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+        }
+
+        .item-card {
+            background: var(--terminal-bg);
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 3px solid transparent;
+        }
+
+        .item-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, transparent 0%, rgba(0, 240, 255, 0.03) 100%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .item-card:hover::before {
+            opacity: 1;
+        }
+
+        .item-card:hover {
+            background: rgba(26, 26, 31, 0.8);
+            transform: translateX(4px);
+        }
+
+        .tier-chroma { border-left-color: var(--neon-cyan); }
+        .tier-ancient { border-left-color: var(--neon-pink); }
+        .tier-godly { border-left-color: var(--neon-gold); }
+        .tier-vintage { border-left-color: var(--neon-purple); }
+        .tier-legendary { border-left-color: var(--neon-red); }
+
+        .tier-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 8px;
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 2px;
+        }
+
+        .tier-chroma .tier-label { color: var(--neon-cyan); background: rgba(0, 240, 255, 0.1); }
+        .tier-ancient .tier-label { color: var(--neon-pink); background: rgba(255, 0, 255, 0.1); }
+        .tier-godly .tier-label { color: var(--neon-gold); background: rgba(255, 215, 0, 0.1); }
+        .tier-vintage .tier-label { color: var(--neon-purple); background: rgba(184, 41, 221, 0.1); }
+        .tier-legendary .tier-label { color: var(--neon-red); background: rgba(255, 0, 64, 0.1); }
+
+        .item-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.1rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: var(--text-bright);
+        }
+
+        .item-origin {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .value-display {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .value-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 2rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .tier-chroma .value-number { color: var(--neon-cyan); text-shadow: 0 0 20px rgba(0, 240, 255, 0.5); }
+        .tier-ancient .value-number { color: var(--neon-pink); text-shadow: 0 0 20px rgba(255, 0, 255, 0.5); }
+        .tier-godly .value-number { color: var(--neon-gold); text-shadow: 0 0 20px rgba(255, 215, 0, 0.5); }
+        .tier-vintage .value-number { color: var(--neon-purple); text-shadow: 0 0 20px rgba(184, 41, 221, 0.5); }
+        .tier-legendary .value-number { color: var(--neon-red); text-shadow: 0 0 20px rgba(255, 0, 64, 0.5); }
+
+        .value-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .demand-bars {
+            display: flex;
+            gap: 3px;
+            margin-top: 12px;
+        }
+
+        .demand-bar {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            transition: all 0.3s;
+        }
+
+        .demand-bar.active {
+            background: currentColor;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .item-card:hover .demand-bar.active {
+            animation: bar-pulse 1s infinite;
+        }
+
+        @keyframes bar-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .change-indicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .change-up { color: var(--neon-green); }
+        .change-down { color: var(--neon-red); }
+        .change-stable { color: var(--text-dim); }
+
+        /* Admin Panel */
+        .admin-panel {
+            position: fixed;
+            right: -400px;
+            top: 0;
+            width: 400px;
+            height: 100vh;
+            background: rgba(13, 13, 15, 0.98);
+            border-left: 1px solid var(--neon-cyan);
+            z-index: 1000;
+            transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow-y: auto;
+            box-shadow: -10px 0 50px rgba(0, 0, 0, 0.8);
+        }
+
+        .admin-panel.open {
+            right: 0;
+        }
+
+        .admin-header {
+            background: rgba(0, 240, 255, 0.1);
+            border-bottom: 1px solid var(--neon-cyan);
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .admin-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--neon-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .admin-close {
+            background: none;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .admin-close:hover {
+            background: var(--neon-cyan);
+            color: var(--terminal-bg);
+        }
+
+        .admin-content {
+            padding: 20px;
+        }
+
+        .admin-section {
+            margin-bottom: 24px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .admin-section-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            color: var(--neon-cyan);
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            text-transform: uppercase;
+        }
+
+        .form-input, .form-select {
+            width: 100%;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            color: var(--text-bright);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            border-radius: 4px;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .form-input:focus, .form-select:focus {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+        }
+
+        .admin-btn {
+            width: 100%;
+            padding: 12px;
+            background: transparent;
+            border: 1px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+            margin-bottom: 8px;
+        }
+
+        .admin-btn:hover {
+            background: var(--neon-cyan);
+            color: var(--terminal-bg);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+        }
+
+        .admin-btn.danger {
+            border-color: var(--neon-red);
+            color: var(--neon-red);
+        }
+
+        .admin-btn.danger:hover {
+            background: var(--neon-red);
+            color: white;
+        }
+
+        .admin-btn.success {
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+        }
+
+        .admin-btn.success:hover {
+            background: var(--neon-green);
+            color: var(--terminal-bg);
+        }
+
+        .admin-toggle {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background: var(--terminal-bg);
+            border: 2px solid var(--neon-cyan);
+            border-radius: 50%;
+            color: var(--neon-cyan);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 999;
+            transition: all 0.3s;
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.3);
+        }
+
+        .admin-toggle:hover {
+            transform: scale(1.1) rotate(90deg);
+            background: var(--neon-cyan);
+            color: var(--terminal-bg);
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 200;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--terminal-bg);
+            border: 1px solid var(--neon-cyan);
+            width: 90%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 0 50px rgba(0, 240, 255, 0.2);
+        }
+
+        .modal-header {
+            background: rgba(0, 240, 255, 0.1);
+            padding: 20px;
+            border-bottom: 1px solid var(--neon-cyan);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-body {
+            padding: 20px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--terminal-bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--neon-cyan);
+            border-radius: 4px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .item-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .admin-panel {
+                width: 100%;
+                right: -100%;
+            }
+        }
+
+        /* Loading Animation */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(0, 240, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: var(--neon-cyan);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Stats Bar */
+        .stats-bar {
+            display: flex;
+            gap: 24px;
+            padding: 12px 20px;
+            background: rgba(0, 0, 0, 0.5);
+            border-bottom: 1px solid rgba(0, 240, 255, 0.1);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            overflow-x: auto;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+
+        .stat-label {
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+
+        .stat-value {
+            color: var(--neon-cyan);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="scanlines"></div>
+
+    <!-- Header -->
+    <header class="terminal-header">
+        <div class="stats-bar">
+            <div class="stat-item">
+                <span class="stat-label">Items:</span>
+                <span class="stat-value" id="totalItems">0</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Last Update:</span>
+                <span class="stat-value" id="lastUpdate">--</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-label">Version:</span>
+                <span class="stat-value">v2.4.1</span>
+            </div>
+            <div class="stat-item" style="margin-left: auto;">
+                <span class="stat-label">Server:</span>
+                <span style="color: var(--neon-green);">US-EAST-1</span>
+            </div>
+        </div>
+        
+        <div style="padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 16px;">
+                <h1 class="logo-text glitch" data-text="FLASHVALUES">FLASHVALUES</h1>
+                <span class="status-indicator">
+                    <span class="status-dot"></span>
+                    LIVE MARKET
+                </span>
+            </div>
+            
+            <nav style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="nav-tab active" onclick="filterTier('all')">All</button>
+                <button class="nav-tab" onclick="filterTier('chroma')">Chroma</button>
+                <button class="nav-tab" onclick="filterTier('ancient')">Ancient</button>
+                <button class="nav-tab" onclick="filterTier('godly')">Godly</button>
+                <button class="nav-tab" onclick="filterTier('vintage')">Vintage</button>
+                <button class="nav-tab" onclick="filterTier('legendary')">Legendary</button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Search -->
+    <div style="padding: 20px; max-width: 600px;">
+        <div class="search-container">
+            <input type="text" class="search-input" id="searchInput" placeholder="Search item database..." oninput="searchItems()">
+        </div>
+    </div>
+
+    <!-- Items Grid -->
+    <div style="padding: 0 20px 20px;">
+        <div class="item-grid" id="itemsGrid">
+            <!-- Items injected here -->
+        </div>
+        <div id="noResults" style="display: none; text-align: center; padding: 60px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace;">
+            [ NO MATCHING RECORDS FOUND ]
+        </div>
+    </div>
+
+    <!-- Admin Toggle -->
+    <button class="admin-toggle" onclick="toggleAdmin()" title="Admin Panel">
+        <i data-lucide="settings" style="width: 24px; height: 24px;"></i>
+    </button>
+
+    <!-- Admin Panel -->
+    <div class="admin-panel" id="adminPanel">
+        <div class="admin-header">
+            <span class="admin-title">Admin Terminal</span>
+            <button class="admin-close" onclick="toggleAdmin()">
+                <i data-lucide="x" style="width: 20px; height: 20px;"></i>
+            </button>
+        </div>
+        
+        <div class="admin-content">
+            <!-- Quick Edit -->
+            <div class="admin-section">
+                <div class="admin-section-title">Quick Edit Item</div>
+                <div class="form-group">
+                    <label class="form-label">Select Item</label>
+                    <select class="form-select" id="editItemSelect" onchange="loadItemForEdit()">
+                        <option value="">-- Select Item --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">New Value</label>
+                    <input type="number" class="form-input" id="editValue" placeholder="Enter new value">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Demand (1-10)</label>
+                    <input type="number" class="form-input" id="editDemand" min="1" max="10" placeholder="1-10">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Stability</label>
+                    <select class="form-select" id="editStability">
+                        <option value="Stable">Stable</option>
+                        <option value="Rising">Rising</option>
+                        <option value="Dropping">Dropping</option>
+                        <option value="Overpaid">Overpaid</option>
+                        <option value="Underpaid">Underpaid</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Value Change</label>
+                    <input type="number" class="form-input" id="editChange" placeholder="+/- amount">
+                </div>
+                <button class="admin-btn success" onclick="updateItem()">Update Item</button>
+            </div>
+
+            <!-- Add New Item -->
+            <div class="admin-section">
+                <div class="admin-section-title">Add New Item</div>
+                <div class="form-group">
+                    <label class="form-label">Item Name</label>
+                    <input type="text" class="form-input" id="newName" placeholder="Item name">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Tier</label>
+                    <select class="form-select" id="newTier">
+                        <option value="chroma">Chroma</option>
+                        <option value="ancient">Ancient</option>
+                        <option value="godly">Godly</option>
+                        <option value="vintage">Vintage</option>
+                        <option value="legendary">Legendary</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Value</label>
+                    <input type="number" class="form-input" id="newValue" placeholder="Value">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Origin</label>
+                    <input type="text" class="form-input" id="newOrigin" placeholder="e.g., Xmas 2024">
+                </div>
+                <button class="admin-btn" onclick="addNewItem()">Add Item</button>
+            </div>
+
+            <!-- Data Management -->
+            <div class="admin-section">
+                <div class="admin-section-title">Data Management</div>
+                <button class="admin-btn" onclick="exportData()">Export JSON</button>
+                <button class="admin-btn" onclick="document.getElementById('importFile').click()">Import JSON</button>
+                <input type="file" id="importFile" style="display: none;" accept=".json" onchange="importData(event)">
+                <button class="admin-btn danger" onclick="resetToDefault()">Reset to Default</button>
+            </div>
+
+            <!-- Bulk Update -->
+            <div class="admin-section">
+                <div class="admin-section-title">Bulk Operations</div>
+                <div class="form-group">
+                    <label class="form-label">Tier to Update</label>
+                    <select class="form-select" id="bulkTier">
+                        <option value="all">All Tiers</option>
+                        <option value="chroma">Chroma</option>
+                        <option value="ancient">Ancient</option>
+                        <option value="godly">Godly</option>
+                        <option value="vintage">Vintage</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Percentage Change</label>
+                    <input type="number" class="form-input" id="bulkPercent" placeholder="e.g., -10 for 10% decrease">
+                </div>
+                <button class="admin-btn" onclick="bulkUpdate()">Apply Bulk Change</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Item Detail Modal -->
+    <div class="modal-overlay" id="itemModal" onclick="closeModal(event)">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2 style="font-family: 'JetBrains Mono', monospace; color: var(--neon-cyan); text-transform: uppercase;" id="modalTitle">Item Details</h2>
+                <button onclick="closeModal()" style="background: none; border: none; color: var(--text-dim); cursor: pointer;">
+                    <i data-lucide="x" style="width: 24px; height: 24px;"></i>
+                </button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Content injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Complete MM2 Database from Supreme Values (Current as of 2025)
+        const defaultDatabase = [
+            // CHROMA TIER
+            { id: "c1", name: "Chroma Fang", tier: "chroma", value: 1250, demand: 8, stability: "Stable", change: 0, origin: "Mystery Crate 2" },
+            { id: "c2", name: "Chroma Tides", tier: "chroma", value: 1100, demand: 7, stability: "Stable", change: 0, origin: "Mystery Crate 2" },
+            { id: "c3", name: "Chroma Lightbringer", tier: "chroma", value: 1050, demand: 7, stability: "Stable", change: 0, origin: "Mystery Crate 2" },
+            { id: "c4", name: "Chroma Darkbringer", tier: "chroma", value: 1050, demand: 7, stability: "Stable", change: 0, origin: "Mystery Crate 2" },
+            { id: "c5", name: "Chroma Laser", tier: "chroma", value: 950, demand: 6, stability: "Stable", change: -25, origin: "Gun Box 3" },
+            { id: "c6", name: "Chroma Heat", tier: "chroma", value: 900, demand: 6, stability: "Stable", change: -20, origin: "Rainbow Box" },
+            { id: "c7", name: "Chroma Luger", tier: "chroma", value: 850, demand: 6, stability: "Stable", change: 0, origin: "Gun Box 1" },
+            { id: "c8", name: "Chroma Shark", tier: "chroma", value: 800, demand: 5, stability: "Stable", change: -15, origin: "Knife Box 5" },
+            { id: "c9", name: "Chroma Deathshard", tier: "chroma", value: 750, demand: 5, stability: "Stable", change: -10, origin: "Knife Box 4" },
+            { id: "c10", name: "Chroma Gemstone", tier: "chroma", value: 700, demand: 5, stability: "Stable", change: -10, origin: "Mystery Crate 1" },
+            { id: "c11", name: "Chroma Saw", tier: "chroma", value: 650, demand: 4, stability: "Stable", change: -15, origin: "Knife Box 3" },
+            { id: "c12", name: "Chroma Seer", tier: "chroma", value: 250, demand: 3, stability: "Stable", change: 0, origin: "Crafting" },
+
+            // ANCIENT TIER
+            { id: "a1", name: "Niks Scythe", tier: "ancient", value: 150000, demand: 10, stability: "Stable", change: 0, origin: "Developer Exclusive" },
+            { id: "a2", name: "Icebreaker", tier: "ancient", value: 450, demand: 6, stability: "Stable", change: -10, origin: "Xmas 2020" },
+            { id: "a3", name: "Icewing", tier: "ancient", value: 380, demand: 5, stability: "Stable", change: -15, origin: "Xmas 2018" },
+            { id: "a4", name: "Logchopper", tier: "ancient", value: 320, demand: 5, stability: "Stable", change: -5, origin: "Xmas 2019" },
+            { id: "a5", name: "Hallowscythe", tier: "ancient", value: 280, demand: 5, stability: "Rising", change: 20, origin: "Hallows 2020" },
+            { id: "a6", name: "Batwing", tier: "ancient", value: 250, demand: 4, stability: "Stable", change: 0, origin: "Hallows 2018" },
+            { id: "a7", name: "Elderwood Scythe", tier: "ancient", value: 220, demand: 4, stability: "Stable", change: -5, origin: "Hallows 2019" },
+
+            // GODLY TIER - TIER 5 (Top Tier)
+            { id: "g1", name: "Traveler's Gun", tier: "godly", value: 4100, demand: 6, stability: "Stable", change: -100, origin: "Hallows 2023" },
+            { id: "g2", name: "Evergun", tier: "godly", value: 3550, demand: 5, stability: "Stable", change: -50, origin: "Xmas 2023" },
+            { id: "g3", name: "Constellation", tier: "godly", value: 2900, demand: 5, stability: "Stable", change: -50, origin: "Xmas 2024" },
+            { id: "g4", name: "Evergreen", tier: "godly", value: 2700, demand: 5, stability: "Stable", change: -50, origin: "Xmas 2023" },
+            { id: "g5", name: "Turkey", tier: "godly", value: 1825, demand: 5, stability: "Stable", change: 25, origin: "Thanksgiving 2023" },
+            { id: "g6", name: "Vampire's Gun", tier: "godly", value: 1700, demand: 5, stability: "Stable", change: -25, origin: "Hallows 2024" },
+            { id: "g7", name: "Alienbeam", tier: "godly", value: 1650, demand: 7, stability: "Overpaid", change: 100, origin: "Hallows 2025" },
+            { id: "g8", name: "Darkshot", tier: "godly", value: 1200, demand: 5, stability: "Stable", change: 10, origin: "Hallows 2023" },
+            { id: "g9", name: "Darksword", tier: "godly", value: 1180, demand: 5, stability: "Stable", change: 10, origin: "Hallows 2023" },
+            { id: "g10", name: "Blossom", tier: "godly", value: 1100, demand: 5, stability: "Stable", change: 10, origin: "Valentine 2023" },
+            { id: "g11", name: "Sakura", tier: "godly", value: 1090, demand: 5, stability: "Stable", change: 10, origin: "Valentine 2023" },
+            { id: "g12", name: "Raygun", tier: "godly", value: 1075, demand: 6, stability: "Rising", change: 50, origin: "Hallows 2025" },
+            { id: "g13", name: "Bauble", tier: "godly", value: 925, demand: 5, stability: "Stable", change: 25, origin: "Xmas 2024" },
+            { id: "g14", name: "Sunrise", tier: "godly", value: 750, demand: 5, stability: "Stable", change: 25, origin: "Summer 2025" },
+            { id: "g15", name: "Snowcannon", tier: "godly", value: 600, demand: 5, stability: "Rising", change: 25, origin: "Xmas 2025" },
+            
+            // GODLY TIER - TIER 3 (Mid Tier)
+            { id: "g16", name: "Sunset", tier: "godly", value: 375, demand: 4, stability: "Stable", change: 25, origin: "Summer 2025" },
+            { id: "g17", name: "Soul", tier: "godly", value: 315, demand: 4, stability: "Stable", change: 5, origin: "Hallows 2024" },
+            { id: "g18", name: "Spirit", tier: "godly", value: 305, demand: 4, stability: "Stable", change: 5, origin: "Hallows 2024" },
+            { id: "g19", name: "Rainbow Gun", tier: "godly", value: 300, demand: 4, stability: "Stable", change: -5, origin: "Easter 2023" },
+            { id: "g20", name: "Rainbow", tier: "godly", value: 290, demand: 4, stability: "Stable", change: -5, origin: "Easter 2023" },
+            { id: "g21", name: "Flora", tier: "godly", value: 265, demand: 4, stability: "Stable", change: -5, origin: "Easter 2025" },
+            { id: "g22", name: "Bloom", tier: "godly", value: 255, demand: 4, stability: "Stable", change: -5, origin: "Easter 2025" },
+            { id: "g23", name: "Heart Wand", tier: "godly", value: 225, demand: 3, stability: "Underpaid", change: -5, origin: "Valentine 2026" },
+            { id: "g24", name: "Treat", tier: "godly", value: 220, demand: 3, stability: "Underpaid", change: -5, origin: "Valentine 2026" },
+            { id: "g25", name: "Sweet", tier: "godly", value: 215, demand: 3, stability: "Underpaid", change: -5, origin: "Valentine 2026" },
+            { id: "g26", name: "Flowerwood Gun", tier: "godly", value: 205, demand: 4, stability: "Stable", change: 5, origin: "Easter 2024" },
+            { id: "g27", name: "Flowerwood", tier: "godly", value: 200, demand: 4, stability: "Stable", change: 5, origin: "Easter 2024" },
+            { id: "g28", name: "Xenoknife", tier: "godly", value: 190, demand: 3, stability: "Stable", change: 5, origin: "Hallows 2025" },
+            { id: "g29", name: "Xenoshot", tier: "godly", value: 190, demand: 3, stability: "Stable", change: 5, origin: "Hallows 2025" },
+            { id: "g30", name: "Blizzard", tier: "godly", value: 150, demand: 3, stability: "Stable", change: -5, origin: "Xmas 2025" },
+            { id: "g31", name: "Snowstorm", tier: "godly", value: 150, demand: 3, stability: "Stable", change: -5, origin: "Xmas 2025" },
+            { id: "g32", name: "Watergun", tier: "godly", value: 120, demand: 2, stability: "Stable", change: 5, origin: "Summer 2024" },
+            { id: "g33", name: "Borealis", tier: "godly", value: 105, demand: 3, stability: "Stable", change: -5, origin: "Xmas 2024" },
+            { id: "g34", name: "Australis", tier: "godly", value: 100, demand: 3, stability: "Stable", change: -5, origin: "Xmas 2024" },
+            
+            // GODLY TIER - TIER 2/1 (Lower Tier)
+            { id: "g35", name: "Candy", tier: "godly", value: 105, demand: 2, stability: "Stable", change: -5, origin: "Xmas 2015" },
+            { id: "g36", name: "Heartblade", tier: "godly", value: 100, demand: 2, stability: "Stable", change: -5, origin: "February Offer" },
+            { id: "g37", name: "Pearlshine", tier: "godly", value: 55, demand: 2, stability: "Stable", change: -5, origin: "Summer 2024" },
+            { id: "g38", name: "Pearl", tier: "godly", value: 50, demand: 2, stability: "Stable", change: -5, origin: "Summer 2024" },
+            { id: "g39", name: "Luger", tier: "godly", value: 50, demand: 2, stability: "Stable", change: -5, origin: "Gun Box 1" },
+            { id: "g40", name: "Sugar", tier: "godly", value: 50, demand: 2, stability: "Stable", change: -5, origin: "Xmas 2015" },
+            { id: "g41", name: "Red Luger", tier: "godly", value: 45, demand: 2, stability: "Stable", change: -5, origin: "Xmas 2015" },
+            { id: "g42", name: "Green Luger", tier: "godly", value: 30, demand: 2, stability: "Stable", change: -2, origin: "Xmas 2015" },
+            { id: "g43", name: "Laser", tier: "godly", value: 27, demand: 2, stability: "Stable", change: -1, origin: "Gun Box 3" },
+            { id: "g44", name: "Amerilaser", tier: "godly", value: 25, demand: 2, stability: "Stable", change: -3, origin: "American Item Pack" },
+            { id: "g45", name: "Old Glory", tier: "godly", value: 18, demand: 2, stability: "Stable", change: -2, origin: "American Item Pack" },
+            { id: "g46", name: "Minty", tier: "godly", value: 18, demand: 2, stability: "Stable", change: -2, origin: "Xmas 2019" },
+            { id: "g47", name: "Slasher", tier: "godly", value: 18, demand: 2, stability: "Stable", change: -2, origin: "Knife Box 4" },
+            { id: "g48", name: "Battleaxe II", tier: "godly", value: 18, demand: 1, stability: "Stable", change: 0, origin: "Hallows 2018" },
+            { id: "g49", name: "Eternalcane", tier: "godly", value: 17, demand: 2, stability: "Stable", change: -1, origin: "MM2 Shop" },
+            { id: "g50", name: "Jinglegun", tier: "godly", value: 17, demand: 2, stability: "Stable", change: 0, origin: "Xmas 2020" },
+            { id: "g51", name: "Heat", tier: "godly", value: 10, demand: 1, stability: "Stable", change: -2, origin: "Rainbow Box" },
+            { id: "g52", name: "Tides", tier: "godly", value: 10, demand: 1, stability: "Stable", change: -2, origin: "Knife Box 5" },
+            { id: "g53", name: "Spider", tier: "godly", value: 10, demand: 1, stability: "Stable", change: -2, origin: "Hallows 2015" },
+            { id: "g54", name: "Eternal", tier: "godly", value: 8, demand: 1, stability: "Stable", change: 0, origin: "MM2 Shop" },
+            { id: "g55", name: "Eternal II", tier: "godly", value: 8, demand: 1, stability: "Stable", change: 0, origin: "MM2 Shop" },
+            { id: "g56", name: "Hallow's Blade", tier: "godly", value: 8, demand: 1, stability: "Stable", change: 0, origin: "Hallows 2017" },
+            { id: "g57", name: "Seer", tier: "godly", value: 3, demand: 1, stability: "Stable", change: 0, origin: "Crafting" },
+            { id: "g58", name: "Red Seer", tier: "godly", value: 3, demand: 1, stability: "Stable", change: 0, origin: "Season 1 Crafting" },
+            { id: "g59", name: "Orange Seer", tier: "godly", value: 2, demand: 1, stability: "Stable", change: 0, origin: "Season 1 Crafting" },
+            { id: "g60", name: "Yellow Seer", tier: "godly", value: 2, demand: 1, stability: "Stable", change: 0, origin: "Season 1 Crafting" },
+
+            // VINTAGE TIER
+            { id: "v1", name: "America", tier: "vintage", value: 55, demand: 3, stability: "Stable", change: 0, origin: "Vintage Shop" },
+            { id: "v2", name: "Blood", tier: "vintage", value: 50, demand: 3, stability: "Stable", change: 0, origin: "Vintage Shop" },
+            { id: "v3", name: "Ghost", tier: "vintage", value: 45, demand: 3, stability: "Stable", change: 0, origin: "Vintage Shop" },
+            { id: "v4", name: "Shadow", tier: "vintage", value: 40, demand: 3, stability: "Stable", change: 0, origin: "Vintage Shop" },
+            { id: "v5", name: "Splitter", tier: "vintage", value: 35, demand: 2, stability: "Stable", change: 0, origin: "Vintage Shop" },
+            { id: "v6", name: "Laser (Vintage)", tier: "vintage", value: 30, demand: 2, stability: "Stable", change: 0, origin: "Vintage Shop" },
+            { id: "v7", name: "Prince", tier: "vintage", value: 25, demand: 2, stability: "Stable", change: 0, origin: "Vintage Shop" },
+
+            // LEGENDARY TIER (High Value)
+            { id: "l1", name: "Cane Knife", tier: "legendary", value: 1000, demand: 5, stability: "Stable", change: 0, origin: "Xmas 2015" },
+            { id: "l2", name: "Silent Night Knife", tier: "legendary", value: 50, demand: 4, stability: "Stable", change: 0, origin: "Xmas 2015" },
+            { id: "l3", name: "Blue Candy", tier: "legendary", value: 45, demand: 3, stability: "Stable", change: 0, origin: "Candy Trading" },
+            { id: "l4", name: "Red Candy", tier: "legendary", value: 45, demand: 3, stability: "Stable", change: 0, origin: "Candy Trading" }
+        ];
+
+        // State
+        let items = JSON.parse(localStorage.getItem('flashvalues_db')) || [...defaultDatabase];
+        let currentFilter = 'all';
+        let searchTerm = '';
+
+        // Initialize
+        function init() {
+            renderItems();
+            populateAdminSelect();
+            updateStats();
+            lucide.createIcons();
+            
+            // Update last update time
+            const now = new Date();
+            document.getElementById('lastUpdate').textContent = now.toLocaleTimeString();
+        }
+
+        // Render Items
+        function renderItems() {
+            const grid = document.getElementById('itemsGrid');
+            const noResults = document.getElementById('noResults');
+            
+            let filtered = items.filter(item => {
+                const matchesTier = currentFilter === 'all' || item.tier === currentFilter;
+                const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                                    item.origin.toLowerCase().includes(searchTerm.toLowerCase());
+                return matchesTier && matchesSearch;
+            });
+
+            // Sort by value descending
+            filtered.sort((a, b) => b.value - a.value);
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                noResults.style.display = 'block';
+                return;
+            }
+
+            noResults.style.display = 'none';
+            
+            grid.innerHTML = filtered.map(item => {
+                const changeClass = item.change > 0 ? 'change-up' : item.change < 0 ? 'change-down' : 'change-stable';
+                const changeIcon = item.change > 0 ? 'trending-up' : item.change < 0 ? 'trending-down' : 'minus';
+                const changeText = item.change !== 0 ? (item.change > 0 ? '+' : '') + item.change : '0';
+                
+                const demandBars = Array(10).fill(0).map((_, i) => 
+                    `<div class="demand-bar ${i < item.demand ? 'active' : ''}" style="color: ${getTierColor(item.tier)}"></div>`
+                ).join('');
+
+                return `
+                    <div class="item-card tier-${item.tier}" onclick="showItemDetail('${item.id}')">
+                        <div class="change-indicator ${changeClass}">
+                            <i data-lucide="${changeIcon}" style="width: 14px; height: 14px;"></i>
+                            ${changeText}
+                        </div>
+                        <div class="tier-label">${item.tier}</div>
+                        <div class="item-name">${item.name}</div>
+                        <div class="item-origin">${item.origin}</div>
+                        <div class="value-display">
+                            <span class="value-number">${item.value.toLocaleString()}</span>
+                            <span class="value-label">Value</span>
+                        </div>
+                        <div class="demand-bars">
+                            ${demandBars}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+            updateStats();
+        }
+
+        function getTierColor(tier) {
+            const colors = {
+                chroma: 'var(--neon-cyan)',
+                ancient: 'var(--neon-pink)',
+                godly: 'var(--neon-gold)',
+                vintage: 'var(--neon-purple)',
+                legendary: 'var(--neon-red)'
+            };
+            return colors[tier] || 'var(--text-dim)';
+        }
+
+        function filterTier(tier) {
+            currentFilter = tier;
+            
+            document.querySelectorAll('.nav-tab').forEach(tab => {
+                tab.classList.remove('active');
+                if (tab.textContent.toLowerCase() === tier || (tier === 'all' && tab.textContent === 'All')) {
+                    tab.classList.add('active');
+                }
+            });
+            
+            renderItems();
+        }
+
+        function searchItems() {
+            searchTerm = document.getElementById('searchInput').value;
+            renderItems();
+        }
+
+        function showItemDetail(id) {
+            const item = items.find(i => i.id === id);
+            if (!item) return;
+
+            const modal = document.getElementById('itemModal');
+            const body = document.getElementById('modalBody');
+            
+            document.getElementById('modalTitle').textContent = item.name;
+            
+            body.innerHTML = `
+                <div style="margin-bottom: 20px;">
+                    <span style="display: inline-block; padding: 4px 12px; background: ${getTierColor(item.tier)}20; color: ${getTierColor(item.tier)}; border: 1px solid ${getTierColor(item.tier)}; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; text-transform: uppercase;">
+                        ${item.tier}
+                    </span>
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+                    <div style="background: rgba(0,0,0,0.3); padding: 16px; border: 1px solid rgba(255,255,255,0.1);">
+                        <div style="color: var(--text-dim); font-size: 0.8rem; margin-bottom: 4px;">VALUE</div>
+                        <div style="font-family: 'JetBrains Mono', monospace; font-size: 2rem; font-weight: 800; color: ${getTierColor(item.tier)};">
+                            ${item.value.toLocaleString()}
+                        </div>
+                    </div>
+                    <div style="background: rgba(0,0,0,0.3); padding: 16px; border: 1px solid rgba(255,255,255,0.1);">
+                        <div style="color: var(--text-dim); font-size: 0.8rem; margin-bottom: 4px;">DEMAND</div>
+                        <div style="font-family: 'JetBrains Mono', monospace; font-size: 2rem; font-weight: 800; color: var(--text-bright);">
+                            ${item.demand}/10
+                        </div>
+                    </div>
+                </div>
+
+                <div style="background: rgba(0,0,0,0.3); padding: 16px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px;">
+                    <div style="color: var(--text-dim); font-size: 0.8rem; margin-bottom: 8px;">ORIGIN</div>
+                    <div style="font-family: 'JetBrains Mono', monospace; color: var(--text-bright);">${item.origin}</div>
+                </div>
+
+                <div style="background: rgba(0,0,0,0.3); padding: 16px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <span style="color: var(--text-dim); font-size: 0.8rem;">STABILITY</span>
+                        <span style="color: ${item.stability === 'Stable' ? 'var(--neon-green)' : item.stability === 'Rising' ? 'var(--neon-cyan)' : 'var(--neon-red)'}; font-weight: 700;">
+                            ${item.stability.toUpperCase()}
+                        </span>
+                    </div>
+                    <div style="width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; overflow: hidden;">
+                        <div style="width: ${item.stability === 'Stable' ? '80%' : item.stability === 'Rising' ? '95%' : '40%'}; height: 100%; background: ${item.stability === 'Stable' ? 'var(--neon-green)' : item.stability === 'Rising' ? 'var(--neon-cyan)' : 'var(--neon-red)'};"></div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 12px;">
+                    <button onclick="quickEdit('${item.id}')" style="flex: 1; padding: 12px; background: var(--neon-cyan); color: var(--terminal-bg); border: none; font-family: 'JetBrains Mono', monospace; font-weight: 700; cursor: pointer; text-transform: uppercase;">
+                        Quick Edit
+                    </button>
+                    <button onclick="closeModal()" style="padding: 12px 24px; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: var(--text-dim); font-family: 'JetBrains Mono', monospace; cursor: pointer;">
+                        Close
+                    </button>
+                </div>
+            `;
+            
+            modal.classList.add('active');
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            document.getElementById('itemModal').classList.remove('active');
+        }
+
+        // Admin Functions
+        function toggleAdmin() {
+            document.getElementById('adminPanel').classList.toggle('open');
+        }
+
+        function populateAdminSelect() {
+            const select = document.getElementById('editItemSelect');
+            select.innerHTML = '<option value="">-- Select Item --</option>' + 
+                items.sort((a, b) => a.name.localeCompare(b.name))
+                    .map(item => `<option value="${item.id}">${item.name} (${item.value})</option>`)
+                    .join('');
+        }
+
+        function loadItemForEdit() {
+            const id = document.getElementById('editItemSelect').value;
+            if (!id) return;
+            
+            const item = items.find(i => i.id === id);
+            document.getElementById('editValue').value = item.value;
+            document.getElementById('editDemand').value = item.demand;
+            document.getElementById('editStability').value = item.stability;
+            document.getElementById('editChange').value = item.change;
+        }
+
+        function updateItem() {
+            const id = document.getElementById('editItemSelect').value;
+            if (!id) return alert('Select an item first');
+            
+            const item = items.find(i => i.id === id);
+            item.value = parseInt(document.getElementById('editValue').value) || item.value;
+            item.demand = parseInt(document.getElementById('editDemand').value) || item.demand;
+            item.stability = document.getElementById('editStability').value;
+            item.change = parseInt(document.getElementById('editChange').value) || 0;
+            
+            saveData();
+            renderItems();
+            populateAdminSelect();
+            alert(`Updated ${item.name} successfully!`);
+        }
+
+        function addNewItem() {
+            const name = document.getElementById('newName').value;
+            const tier = document.getElementById('newTier').value;
+            const value = parseInt(document.getElementById('newValue').value);
+            const origin = document.getElementById('newOrigin').value;
+            
+            if (!name || !value) return alert('Fill in all required fields');
+            
+            const newItem = {
+                id: 'custom_' + Date.now(),
+                name,
+                tier,
+                value,
+                origin: origin || 'Unknown',
+                demand: 5,
+                stability: 'Stable',
+                change: 0
+            };
+            
+            items.push(newItem);
+            saveData();
+            renderItems();
+            populateAdminSelect();
+            
+            // Clear form
+            document.getElementById('newName').value = '';
+            document.getElementById('newValue').value = '';
+            document.getElementById('newOrigin').value = '';
+            
+            alert(`Added ${name} successfully!`);
+        }
+
+        function bulkUpdate() {
+            const tier = document.getElementById('bulkTier').value;
+            const percent = parseFloat(document.getElementById('bulkPercent').value);
+            
+            if (!percent) return alert('Enter a percentage');
+            
+            items.forEach(item => {
+                if (tier === 'all' || item.tier === tier) {
+                    item.value = Math.round(item.value * (1 + percent / 100));
+                    item.change = percent > 0 ? Math.round(item.value * percent / 100) : -Math.round(item.value * Math.abs(percent) / 100);
+                }
+            });
+            
+            saveData();
+            renderItems();
+            populateAdminSelect();
+            alert(`Bulk update applied: ${percent > 0 ? '+' : ''}${percent}%`);
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(items, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `flashvalues_backup_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        items = imported;
+                        saveData();
+                        renderItems();
+                        populateAdminSelect();
+                        alert('Data imported successfully!');
+                    } else {
+                        alert('Invalid file format');
+                    }
+                } catch (err) {
+                    alert('Error reading file');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetToDefault() {
+            if (confirm('Reset all data to default? This cannot be undone.')) {
+                items = [...defaultDatabase];
+                saveData();
+                renderItems();
+                populateAdminSelect();
+                alert('Data reset to default');
+            }
+        }
+
+        function quickEdit(id) {
+            closeModal();
+            toggleAdmin();
+            document.getElementById('editItemSelect').value = id;
+            loadItemForEdit();
+        }
+
+        function saveData() {
+            localStorage.setItem('flashvalues_db', JSON.stringify(items));
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+        }
+
+        function updateStats() {
+            document.getElementById('totalItems').textContent = items.length;
+        }
+
+        // Initialize
+        init();
+    </script>
+</body>
+</html>
